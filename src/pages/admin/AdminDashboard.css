@@ -1,0 +1,104 @@
+.admin-dashboard {
+    padding: calc(var(--navbar-height) + var(--space-6)) var(--space-6) var(--space-6);
+    padding-left: calc(var(--sidebar-width) + var(--space-6));
+    max-width: calc(var(--max-content-width) + var(--sidebar-width));
+}
+
+.ad-header {
+    margin-bottom: var(--space-6);
+}
+
+.ad-header h1 {
+    font-size: var(--font-size-2xl);
+}
+
+.ad-header p {
+    color: var(--color-text-secondary);
+}
+
+.ad-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: var(--space-4);
+    margin-bottom: var(--space-6);
+}
+
+.ad-kpi-card {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    padding: var(--space-5);
+    transition: all var(--transition-fast);
+    animation-fill-mode: both;
+}
+
+.ad-kpi-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-md);
+}
+
+.ad-kpi-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: var(--space-3);
+}
+
+.ad-kpi-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-md);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.ad-kpi-change {
+    padding: 2px 8px;
+    border-radius: var(--radius-full);
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+}
+
+.ad-kpi-value {
+    font-size: var(--font-size-3xl);
+    font-weight: 800;
+}
+
+.ad-kpi-label {
+    font-size: var(--font-size-sm);
+    color: var(--color-text-hint);
+}
+
+.ad-charts-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-4);
+}
+
+.ad-chart-card {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    padding: var(--space-5);
+    animation-fill-mode: both;
+}
+
+.ad-chart-card h3 {
+    margin-bottom: var(--space-4);
+    font-size: var(--font-size-base);
+}
+
+.ad-chart-full {
+    grid-column: 1 / -1;
+}
+
+@media (max-width: 768px) {
+    .admin-dashboard {
+        padding-left: var(--space-4);
+    }
+
+    .ad-charts-grid {
+        grid-template-columns: 1fr;
+    }
+}
