@@ -1,0 +1,109 @@
+/* Vendor Persistent Layout */
+:root {
+    --vl-sidebar-bg: var(--sidebar-bg);
+    /* #0f2d25 */
+    --vl-sidebar-hover: var(--color-primary-bg);
+    --vl-primary: var(--color-primary-light);
+    --vl-bg: var(--bg-main);
+    --vl-sidebar-width: 260px;
+}
+
+.vl-container {
+    display: flex;
+    min-height: 100vh;
+    background: var(--vl-bg);
+}
+
+.vl-sidebar {
+    width: var(--vl-sidebar-width);
+    background: var(--vl-sidebar-bg);
+    color: white;
+    position: fixed;
+    height: 100vh;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+}
+
+.vl-brand {
+    padding: 32px 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 24px;
+    font-weight: 800;
+}
+
+.vl-brand .material-icons {
+    color: var(--vl-primary);
+    font-size: 32px;
+}
+
+.vl-nav {
+    display: flex;
+    flex-direction: column;
+    padding: 0 12px;
+    gap: 8px;
+}
+
+.vl-nav-item {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 16px;
+    color: white;
+    /* Inactive text is white as per requirements */
+    text-decoration: none;
+    border-radius: 12px;
+    font-weight: 500;
+    transition: all 0.2s;
+}
+
+.vl-nav-item:hover {
+    background: var(--vl-sidebar-hover);
+    color: white;
+}
+
+.vl-nav-item.active {
+    background: var(--color-primary);
+    /* #1a7a5e */
+    color: white;
+}
+
+.vl-nav-item.active .material-icons {
+    color: var(--color-primary-light);
+    /* Bright green active icon */
+}
+
+.vl-main {
+    flex: 1;
+    margin-left: var(--vl-sidebar-width);
+    min-width: 0;
+}
+
+@media (max-width: 1024px) {
+    :root {
+        --vl-sidebar-width: 80px;
+    }
+
+    .vl-brand span:not(.material-icons),
+    .vl-nav-item span:not(.material-icons) {
+        display: none;
+    }
+
+    .vl-nav-item {
+        justify-content: center;
+        padding: 16px;
+    }
+}
+
+@media (max-width: 768px) {
+    .vl-sidebar {
+        display: none;
+        /* Mobile menu can be added later if needed */
+    }
+
+    .vl-main {
+        margin-left: 0;
+    }
+}

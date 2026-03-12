@@ -1,11 +1,12 @@
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { useWishlist } from '../context/WishlistContext';
+import { calculateDistance, formatDistance } from '../utils/mapUtils';
+import useUserLocation from '../hooks/useUserLocation';
 import './ProductCard.css';
 
-export default function ProductCard({ product, index = 0, hideAddToCart = false, isHighlighted = false }) {
+export default function ProductCard({ product, index = 0, isHighlighted = false, displayOnly = false }) {
     const navigate = useNavigate();
-    const { toggleWishlist, isInWishlist } = useWishlist();
+    const userLocation = useUserLocation();
 
     const handleClick = () => {
         // Navigate to product details but pass store context
@@ -27,35 +28,24 @@ export default function ProductCard({ product, index = 0, hideAddToCart = false,
             <div className="p-premium-img-wrap">
                 <img src={product.image} alt={product.name} className="p-premium-img" />
                 <div className={`stock-badge ${stockClass}`}>{stockStatus}</div>
-                <button
-                    className={`p-wishlist-btn ${isInWishlist(product.id) ? 'active' : ''}`}
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        toggleWishlist(product);
-                    }}
-                >
-                    <span className="material-icons">
-                        {isInWishlist(product.id) ? 'favorite' : 'favorite_border'}
-                    </span>
-                </button>
             </div>
 
             <div className="p-premium-body">
                 <div className="p-title-row">
                     <h4 className="p-premium-name">{product.name}</h4>
-                    <span className="p-premium-price">₹{product.price} - ₹{product.price + 500}</span>
+                    <span className={`p-premium-price ${displayOnly ? 'green-price' : ''}`}>
+                        ₹{product.price} {displayOnly && product.unit && <span className="p-unit">/ {product.unit}</span>}
+                        {!displayOnly && ` - ₹${product.price + 500}`}
+                    </span>
                 </div>
 
                 <div className="p-premium-vendor">
                     <span className="material-icons">storefront</span>
-                    {product.vendorName} • {product.distance} km away
-                </div>
-
-                <div className="p-premium-meta">
-                    <div className="p-rating">
-                        <span className="material-icons">star</span>
-                        4.8 (120+ reviews)
-                    </div>
+                    {product.vendorName} • {
+                        userLocation && product?.lat && product?.lng
+                            ? formatDistance(calculateDistance(userLocation.lat, userLocation.lng, product.lat, product.lng))
+                            : 'Distance unknown'
+                    }
                 </div>
 
                 {isHighlighted && (

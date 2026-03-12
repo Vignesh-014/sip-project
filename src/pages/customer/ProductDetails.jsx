@@ -1,21 +1,29 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { motion } from 'framer-motion';
 import { db } from '../../firebase';
 import { products as fallbackProducts } from '../../data/mockData';
-import { useWishlist } from '../../context/WishlistContext';
+
+import { calculateDistance, formatDistance } from '../../utils/mapUtils';
+import useUserLocation from '../../hooks/useUserLocation';
 import './ProductDetails.css';
 
 export default function ProductDetails() {
     const { id } = useParams();
     const navigate = useNavigate();
     const location = useLocation();
-    const { toggleWishlist, isInWishlist } = useWishlist();
+
+    const userLocation = useUserLocation();
 
     // Check if product was passed in state, otherwise fetch
     const [product, setProduct] = useState(location.state?.product || null);
     const [loading, setLoading] = useState(!product);
+
+    const [availableStores, setAvailableStores] = useState([]);
+    const [storesLoading, setStoresLoading] = useState(true);
+
+    const isGrocery = product?.category === 'Groceries';
 
     useEffect(() => {
         if (!product) {
@@ -25,8 +33,21 @@ export default function ProductDetails() {
                     if (pDoc.exists()) {
                         setProduct({ id: pDoc.id, ...pDoc.data() });
                     } else {
-                        const mockP = fallbackProducts.find(p => p.id.toString() === id.toString());
-                        setProduct(mockP);
+                        // Attempt to find in shop_products if not in products
+                        let fetchedProduct = null;
+                        try {
+                            const spDoc = await getDoc(doc(db, 'shop_products', id));
+                            if (spDoc.exists()) {
+                                fetchedProduct = { id: spDoc.id, ...spDoc.data() };
+                            }
+                        } catch (e) { }
+
+                        if (fetchedProduct) {
+                            setProduct(fetchedProduct);
+                        } else {
+                            const mockP = fallbackProducts.find(p => p.id.toString() === id.toString());
+                            setProduct(mockP);
+                        }
                     }
                 } catch (err) {
                     console.error("Error:", err);
@@ -35,14 +56,62 @@ export default function ProductDetails() {
                 }
             };
             fetchProduct();
+        } else {
+            setLoading(false);
         }
     }, [id, product]);
 
-    const handleNavigate = () => {
-        if (product) {
-            window.open(`https://www.google.com/maps/dir/?api=1&destination=${product.lat || 12.9716},${product.lng || 77.5946}`, '_blank');
-        }
-    };
+    useEffect(() => {
+        if (!product?.name) return;
+
+        const fetchAvailableStores = async () => {
+            setStoresLoading(true);
+            try {
+                // Find all store products holding this item
+                const q = query(collection(db, 'shop_products'), where('name', '==', product.name));
+                const snap = await getDocs(q);
+
+                const matchingShopProducts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                const shopIds = [...new Set(matchingShopProducts.map(p => p.shop_id).filter(Boolean))];
+
+                if (shopIds.length === 0) {
+                    setAvailableStores([]);
+                    setStoresLoading(false);
+                    return;
+                }
+
+                // Gather shops from vendor shops
+                const shopsSnap = await getDocs(collection(db, 'vendors_shops'));
+                const allShops = shopsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+                const storesWithProduct = allShops.filter(s => shopIds.includes(s.id));
+
+                // Attach distance correctly
+                const storesWithDistance = storesWithProduct.map(store => {
+                    let distance = null;
+                    if (userLocation && store.lat && store.lng) {
+                        distance = calculateDistance(userLocation.lat, userLocation.lng, store.lat, store.lng);
+                    }
+                    return { ...store, calculatedDistance: distance };
+                });
+
+                // Arrange array nearest to farthest mathematically safely
+                storesWithDistance.sort((a, b) => {
+                    if (a.calculatedDistance === null) return 1;
+                    if (b.calculatedDistance === null) return -1;
+                    return a.calculatedDistance - b.calculatedDistance;
+                });
+
+                setAvailableStores(storesWithDistance);
+            } catch (err) {
+                console.error("Failed to fetch available stores:", err);
+            } finally {
+                setStoresLoading(false);
+            }
+        };
+
+        fetchAvailableStores();
+    }, [product?.name, userLocation]);
 
     if (loading) return <div className="loading-screen"><div className="loader"></div></div>;
     if (!product) return <div className="error-screen">Product not found</div>;
@@ -54,86 +123,80 @@ export default function ProductDetails() {
                 <button className="nav-btn-glass" onClick={() => navigate(-1)}>
                     <span className="material-icons">arrow_back</span>
                 </button>
-                <button className="nav-btn-glass">
-                    <span className="material-icons">share</span>
-                </button>
             </div>
 
             {/* PRODUCT HERO */}
             <div className="pd-hero-premium">
-                <img src={product.image} alt={product.name} className="pd-hero-img" />
+                {(product.image || product.product_image) ? (
+                    <img src={product.image || product.product_image} alt={product.name} className="pd-hero-img" />
+                ) : (
+                    <div className="pd-hero-img-placeholder" style={{ height: '300px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f0f0f0' }}>
+                        <span className="material-icons" style={{ fontSize: '48px', color: '#ccc' }}>inventory_2</span>
+                    </div>
+                )}
                 <div className="pd-hero-overlay"></div>
-                <div className="pd-status-pill">AVAILABLE NOW</div>
             </div>
 
             {/* CONTENT CARD */}
             <div className="pd-glass-content">
-                <div className="pd-main-header">
+                <div className="pd-main-header" style={{ borderBottom: '1px solid #eee', paddingBottom: '16px', marginBottom: '20px' }}>
                     <div className="pd-title-row">
                         <h1>{product.name}</h1>
-                        <div className="pd-rating">
-                            <span className="material-icons">star</span>
-                            4.8
-                        </div>
                     </div>
-                    <p className="pd-category-tag">{product.category}</p>
-                </div>
-
-                {/* INFO TILES */}
-                <div className="pd-info-tiles">
-                    <div className="pd-tile">
-                        <span className="tile-label">PRICE</span>
-                        <span className="tile-val">₹{product.price}</span>
-                    </div>
-                    <div className="pd-tile">
-                        <span className="tile-label">DISTANCE</span>
-                        <span className="tile-val">{product.distance} km</span>
-                    </div>
-                    <div className="pd-tile">
-                        <span className="tile-label">VENDOR</span>
-                        <span className="tile-val">{product.vendorName}</span>
-                    </div>
-                </div>
-
-                {/* DESCRIPTION */}
-                <div className="pd-desc-premium">
-                    <h3>TRUSTED VENDOR</h3>
-                    <p>
-                        This item is sourced from <strong>{product.vendorName}</strong>,
-                        a verified partner in your local district. Known for high quality
-                        and fresh supplies delivered with care.
+                    <p className="pd-price-lg" style={{ fontSize: '24px', fontWeight: 'bold', color: '#111', marginTop: '8px' }}>
+                        ₹{product.price} {isGrocery && product.unit && <span className="pd-unit" style={{ fontSize: '14px', color: '#888' }}>/ {product.unit}</span>}
                     </p>
                 </div>
 
-                <div className="pd-vendor-card-mini">
-                    <div className="v-mini-info">
-                        <span className="material-icons">storefront</span>
-                        <div>
-                            <p className="v-m-name">{product.vendorName}</p>
-                            <p className="v-m-sub">Premium Local Vendor</p>
+                {/* AVAILABLE STORES SECTION */}
+                <div className="pd-available-stores-section">
+                    <h3 style={{ marginBottom: '16px', color: '#222', fontSize: '18px' }}>Available Stores</h3>
+
+                    {storesLoading ? (
+                        <div style={{ textAlign: 'center', padding: '20px' }}><div className="spinner" style={{ margin: '0 auto' }}></div></div>
+                    ) : availableStores.length === 0 ? (
+                        <p style={{ color: '#666', textAlign: 'center', padding: '20px', background: '#f9f9f9', borderRadius: '8px' }}>No nearby stores currently have this product.</p>
+                    ) : (
+                        <div className="pd-stores-list" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                            {availableStores.map(store => (
+                                <div key={store.id} className="pd-store-card" style={{ display: 'flex', alignItems: 'center', background: '#fff', padding: '12px', borderRadius: '12px', border: '1px solid #eee' }}>
+                                    <div className="pd-store-img-wrap" style={{ width: '60px', height: '60px', borderRadius: '8px', overflow: 'hidden', flexShrink: 0, marginRight: '16px' }}>
+                                        {(store.banner_image || store.store_image || store.image || store.shop_image) ? (
+                                            <img src={store.banner_image || store.store_image || store.image || store.shop_image} alt={store.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                        ) : (
+                                            <div className="pd-store-placeholder" style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f5f5f5' }}>
+                                                <span className="material-icons" style={{ color: '#ccc' }}>storefront</span>
+                                            </div>
+                                        )}
+                                    </div>
+                                    <div className="pd-store-info" style={{ flex: 1 }}>
+                                        <h4 style={{ margin: '0 0 4px 0', fontSize: '15px', color: '#111' }}>{store.name}</h4>
+                                        <p className="pd-store-dist" style={{ margin: '0 0 4px 0', fontSize: '13px', color: '#666' }}>
+                                            {store.calculatedDistance !== null
+                                                ? formatDistance(store.calculatedDistance)
+                                                : 'Distance unknown'} away
+                                        </p>
+                                        <p className="pd-store-status" style={{ margin: 0, fontSize: '12px', fontWeight: '600', color: store.status === 'Open' ? 'var(--color-primary)' : '#ef4444' }}>
+                                            {store.status === 'Open' ? 'Open' : 'Closed'}
+                                        </p>
+                                    </div>
+                                    <button
+                                        className="pd-view-store-btn"
+                                        onClick={() => navigate(`/customer/store/${store.id}`)}
+                                        style={{ background: '#111', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '20px', fontSize: '13px', fontWeight: 'bold', cursor: 'pointer', transition: 'background 0.2s' }}
+                                        onMouseOver={(e) => e.target.style.background = '#333'}
+                                        onMouseOut={(e) => e.target.style.background = '#111'}
+                                    >
+                                        View Store
+                                    </button>
+                                </div>
+                            ))}
                         </div>
-                    </div>
-                    <button className="v-btn-link" onClick={() => navigate(`/store/${product.vendorId || product.storeId}`)}>
-                        VISIT STORE
-                    </button>
+                    )}
                 </div>
             </div>
 
-            {/* STICKY FOOTER */}
-            <div className="pd-sticky-footer">
-                <button
-                    className={`pd-fav-btn ${isInWishlist(product.id) ? 'active' : ''}`}
-                    onClick={() => toggleWishlist(product)}
-                >
-                    <span className="material-icons">
-                        {isInWishlist(product.id) ? 'favorite' : 'favorite_border'}
-                    </span>
-                </button>
-                <button className="pd-main-action-btn" onClick={handleNavigate}>
-                    <span className="material-icons">near_me</span>
-                    NAVIGATE TO VENDOR
-                </button>
-            </div>
+            <div style={{ paddingBottom: '40px' }}></div>
         </div>
     );
 }

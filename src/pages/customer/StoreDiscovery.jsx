@@ -4,6 +4,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../../firebase';
 import { categories as localCategories, vendors as fallbackVendors, products as fallbackProducts } from '../../data/mockData';
+import { calculateDistance, formatDistance } from '../../utils/mapUtils';
+import useUserLocation from '../../hooks/useUserLocation';
 import './StoreDiscovery.css';
 
 export default function StoreDiscovery() {
@@ -14,6 +16,7 @@ export default function StoreDiscovery() {
     const [searchQuery, setSearchQuery] = useState('');
     const [loading, setLoading] = useState(true);
     const [showLocationMenu, setShowLocationMenu] = useState(false);
+    const userLocation = useUserLocation();
 
     useEffect(() => {
         const fetchData = async () => {
@@ -43,11 +46,11 @@ export default function StoreDiscovery() {
         if (searchQuery.trim()) {
             const query = searchQuery.toLowerCase();
             const vendorsWithItem = products
-                .filter(p => p.name.toLowerCase().includes(query))
+                .filter(p => p.name?.toLowerCase().includes(query))
                 .map(p => (p.vendorId || p.storeId)?.toString());
 
             result = result.filter(v =>
-                v.name.toLowerCase().includes(query) ||
+                (v.name || v.business_name || '').toLowerCase().includes(query) ||
                 (v.category && v.category.toLowerCase().includes(query)) ||
                 vendorsWithItem.includes(v.id?.toString())
             );
@@ -76,7 +79,9 @@ export default function StoreDiscovery() {
                             onClick={() => setShowLocationMenu(!showLocationMenu)}
                         >
                             <span className="material-icons loc-icon">location_on</span>
-                            <span className="loc-text">Hyderabad</span>
+                            <span className="loc-text" style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {userLocation?.label || 'Set Location'}
+                            </span>
                             <span className={`material-icons arrow-icon ${showLocationMenu ? 'rotated' : ''}`}>arrow_drop_down</span>
 
                             <AnimatePresence>
@@ -148,30 +153,46 @@ export default function StoreDiscovery() {
                         <h2>Nearby Stores</h2>
                         <div className="location-context">
                             <span className="material-icons">location_on</span>
-                            Current Location
+                            {userLocation?.label || 'Current Location'}
                         </div>
                     </div>
                     <div className="stores-carousel-neat">
-                        {filteredVendors.map(vendor => (
-                            <motion.div
-                                className="store-card-mini"
-                                key={vendor.id}
-                                whileTap={{ scale: 0.95 }}
-                                onClick={() => navigate(`/customer/store/${vendor.id}?search=${searchQuery}`)}
-                            >
-                                <div className="store-mini-img">
-                                    <img src={vendor.image} alt={vendor.name} />
-                                    {vendor.rating > 4.4 && <div className="status-mini">OPEN</div>}
-                                </div>
-                                <div className="store-mini-info">
-                                    <h3>{vendor.name}</h3>
-                                    <div className="meta-mini">
-                                        <span className="val-star">★ {vendor.rating}</span>
-                                        <span className="val-dist">({vendor.distance} km)</span>
+                        {filteredVendors.map(vendor => {
+                            let dist = null;
+                            if (userLocation && vendor.latitude && vendor.longitude) {
+                                dist = calculateDistance(userLocation.lat, userLocation.lng, vendor.latitude, vendor.longitude);
+                            }
+
+                            return (
+                                <motion.div
+                                    className="store-card-mini"
+                                    key={vendor.id}
+                                    whileTap={{ scale: 0.95 }}
+                                    onClick={() => navigate(`/customer/store/${vendor.id}?search=${searchQuery}`)}
+                                    style={{ display: 'flex', flexDirection: 'column', gap: '8px', minWidth: '160px', padding: 0 }}
+                                >
+                                    <div className="store-mini-img" style={{ height: '120px', width: '100%' }}>
+                                        {(vendor.banner_image || vendor.store_image || vendor.image || vendor.shop_image) ? (
+                                            <img src={vendor.banner_image || vendor.store_image || vendor.image || vendor.shop_image} alt={vendor.name} style={{ height: '100%', width: '100%', objectFit: 'cover', borderRadius: '12px 12px 0 0' }} />
+                                        ) : (
+                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f5f5f5', height: '100%', width: '100%', borderRadius: '12px 12px 0 0' }}>
+                                                <span className="material-icons" style={{ color: '#ccc', fontSize: '24px' }}>storefront</span>
+                                            </div>
+                                        )}
                                     </div>
-                                </div>
-                            </motion.div>
-                        ))}
+                                    <div className="store-mini-info" style={{ padding: '0 8px 8px 8px' }}>
+                                        <h3 style={{ margin: 0, fontSize: '14px', color: '#333' }}>{vendor.name || vendor.business_name}</h3>
+                                        <p style={{ margin: '2px 0 0 0', fontSize: '12px', color: '#666' }}>{vendor.city || vendor.address || 'Location missing'}</p>
+                                        <div className="meta-mini" style={{ marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                            <span className="material-icons" style={{ fontSize: '14px', color: '#888' }}>near_me</span>
+                                            <span className="val-dist" style={{ fontSize: '12px', color: '#888', fontWeight: 'normal' }}>
+                                                {dist !== null ? formatDistance(dist) : 'Distance unknown'}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </motion.div>
+                            );
+                        })}
                     </div>
                 </section>
 
@@ -189,12 +210,17 @@ export default function StoreDiscovery() {
                                 onClick={() => navigate(`/customer/product/${product.id}`, { state: { product } })}
                             >
                                 <div className="product-neat-img">
-                                    <img src={product.image} alt={product.name} />
+                                    {(product.image || product.product_image) ? (
+                                        <img src={product.image || product.product_image} alt={product.name} />
+                                    ) : (
+                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f5f5f5', height: '100%', width: '100%' }}>
+                                            <span className="material-icons" style={{ color: '#ccc', fontSize: '32px' }}>inventory_2</span>
+                                        </div>
+                                    )}
                                 </div>
                                 <div className="product-neat-body">
-                                    <span className="stock-badge">IN STOCK</span>
                                     <h3>{product.name}</h3>
-                                    <p className="price-bold">₹{product.price} - ₹{product.price + 200}</p>
+                                    <p className="price-bold">₹{product.price}</p>
                                 </div>
                             </motion.div>
                         ))}

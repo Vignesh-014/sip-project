@@ -12,8 +12,8 @@
 .role-bg {
     position: absolute;
     inset: 0;
-    background: radial-gradient(circle at 70% 30%, var(--color-blush-glow) 0%, transparent 40%),
-        radial-gradient(circle at 30% 70%, var(--color-muted-purple) 0%, transparent 40%);
+    background: radial-gradient(circle at 70% 30%, var(--color-primary-bg) 0%, transparent 40%),
+        radial-gradient(circle at 30% 70%, var(--color-primary-bg) 0%, transparent 40%);
     opacity: 0.4;
     z-index: 0;
 }
@@ -34,7 +34,7 @@
     font-size: 0.7rem;
     font-weight: 800;
     letter-spacing: 0.5em;
-    color: var(--color-blush);
+    color: var(--color-primary-light);
     margin-bottom: 1.5rem;
     text-transform: uppercase;
 }
@@ -69,8 +69,8 @@
 }
 
 .glass-role-card:hover {
-    border-color: rgba(244, 194, 204, 0.3);
-    box-shadow: 0 50px 120px rgba(0, 0, 0, 0.6), 0 0 40px rgba(244, 194, 204, 0.1);
+    border-color: rgba(16, 185, 129, 0.3);
+    box-shadow: 0 50px 120px rgba(0, 0, 0, 0.6), 0 0 40px var(--color-primary-bg);
 }
 
 .card-badge {
@@ -80,8 +80,8 @@
     font-size: 0.6rem;
     font-weight: 900;
     letter-spacing: 0.4em;
-    color: var(--color-blush);
-    border: 1px solid var(--color-blush);
+    color: var(--color-primary-light);
+    border: 1px solid var(--color-primary-light);
     padding: 0.5rem 1.25rem;
     border-radius: var(--radius-full);
 }
@@ -106,9 +106,9 @@
 }
 
 .glass-role-card:hover .role-icon-aura {
-    background: var(--color-blush);
-    border-color: var(--color-blush);
-    box-shadow: 0 0 40px var(--color-blush-glow);
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    box-shadow: 0 0 40px var(--color-primary-bg);
     transform: scale(1.1);
 }
 
@@ -145,7 +145,7 @@
 
 .card-footer .icon {
     font-size: 1.4rem;
-    color: var(--color-blush);
+    color: var(--color-primary-light);
     transition: transform 0.3s ease;
 }
 

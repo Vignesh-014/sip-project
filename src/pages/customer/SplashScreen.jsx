@@ -9,7 +9,7 @@ export default function SplashScreen() {
     useEffect(() => {
         const timer = setTimeout(() => {
             navigate('/role-selection');
-        }, 4000); // Slightly longer for the premium experience
+        }, 4000);
 
         return () => clearTimeout(timer);
     }, [navigate]);
@@ -19,7 +19,7 @@ export default function SplashScreen() {
             className="splash-screen"
             initial={{ backgroundColor: "#000000" }}
             animate={{ backgroundColor: "#1F1F1F" }}
-            transition={{ duration: 1 }}
+            transition={{ duration: 2 }}
         >
             <div className="premium-logo-aura" />
 
@@ -32,7 +32,7 @@ export default function SplashScreen() {
                         type: "spring",
                         stiffness: 120,
                         damping: 15,
-                        delay: 0.5
+                        delay: 0.3
                     }}
                 >
                     <div className="signature-logo">
@@ -49,7 +49,7 @@ export default function SplashScreen() {
                         className="premium-title"
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 1.2, duration: 0.8 }}
+                        transition={{ delay: 0.8, duration: 1.2 }}
                     >
                         CERQUITA
                     </motion.h1>
@@ -57,7 +57,7 @@ export default function SplashScreen() {
                         className="premium-subtitle"
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
-                        transition={{ delay: 1.8, duration: 1 }}
+                        transition={{ delay: 1.5, duration: 1.5 }}
                     >
                         PREMIUM LOCAL MARKETPLACE
                     </motion.p>

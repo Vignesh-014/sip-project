@@ -1,295 +1,408 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { collection, getDocs, query, where, limit, orderBy } from 'firebase/firestore';
+import { collection, query, where, getDocs, doc, deleteDoc, writeBatch } from 'firebase/firestore';
 import { db } from '../../firebase';
 import { useAuth } from '../../context/AuthContext';
 import './VendorDashboard.css';
 
-// Component for animated numbers
-function AnimatedNumber({ value }) {
-    const [displayValue, setDisplayValue] = useState(0);
-
-    useEffect(() => {
-        let start = 0;
-        const end = parseInt(value);
-        if (start === end) return;
-
-        let totalMiliseconds = 1000;
-        let incrementTime = (totalMiliseconds / end) > 10 ? (totalMiliseconds / end) : 10;
-
-        let timer = setInterval(() => {
-            start += Math.ceil(end / (totalMiliseconds / incrementTime));
-            if (start >= end) {
-                setDisplayValue(end);
-                clearInterval(timer);
-            } else {
-                setDisplayValue(start);
-            }
-        }, incrementTime);
-
-        return () => clearInterval(timer);
-    }, [value]);
-
-    return <span>{displayValue.toLocaleString()}</span>;
-}
-
 export default function VendorDashboard() {
     const { user } = useAuth();
-    const [isLive, setIsLive] = useState(true);
-    const [stats, setStats] = useState({
-        revenue: 12450,
-        orders: 12,
-        visits: 458,
-        lowStock: 3
-    });
-    const [recentOrders, setRecentOrders] = useState([
-        { id: '#ORD-7721', customer: 'Aditi Sharma', amount: 450, status: 'New' },
-        { id: '#ORD-7718', customer: 'Rahul Verma', amount: 1200, status: 'Processing' },
-        { id: '#ORD-7715', customer: 'Priya Patel', amount: 890, status: 'Ready' }
-    ]);
-    const [lowStockProducts, setLowStockProducts] = useState([
-        { id: 1, name: 'Organic Honey', image: 'https://images.unsplash.com/photo-1587049352846-4a222e784d38?auto=format&fit=crop&w=100&q=80', stock: 2 },
-        { id: 2, name: 'Handmade Soap', image: 'https://images.unsplash.com/photo-1600857062241-98e5dba7f214?auto=format&fit=crop&w=100&q=80', stock: 5 }
-    ]);
+    const navigate = useNavigate();
 
-    const containerVariants = {
-        hidden: { opacity: 0 },
-        visible: {
-            opacity: 1,
-            transition: {
-                staggerChildren: 0.1
+    const [shops, setShops] = useState([]);
+    const [loadingShops, setLoadingShops] = useState(false);
+    const [selectedShop, setSelectedShop] = useState(null);
+    const [shopProducts, setShopProducts] = useState([]);
+    const [loadingProducts, setLoadingProducts] = useState(false);
+    const [activeMenu, setActiveMenu] = useState(null);
+    const [storeToDelete, setStoreToDelete] = useState(null);
+    const [isDeleting, setIsDeleting] = useState(false);
+    const [successMessage, setSuccessMessage] = useState('');
+
+    useEffect(() => {
+        if (user?.uid) {
+            fetchShops();
+        }
+    }, [user?.uid]);
+
+    const fetchShops = async () => {
+        setLoadingShops(true);
+        try {
+            const q = query(collection(db, 'vendors_shops'), where('vendor_id', '==', user.uid));
+            const shopSnap = await getDocs(q);
+            const shopList = [];
+
+            for (const docRef of shopSnap.docs) {
+                const shopData = { id: docRef.id, ...docRef.data() };
+                const pq = query(collection(db, 'shop_products'), where('shop_id', '==', docRef.id));
+                const pSnap = await getDocs(pq);
+                shopData.productCount = pSnap.size;
+                shopList.push(shopData);
             }
+
+            setShops(shopList);
+        } catch (err) {
+            console.error('Error fetching shops:', err);
+        } finally {
+            setLoadingShops(false);
         }
     };
 
-    const itemVariants = {
-        hidden: { y: 20, opacity: 0 },
-        visible: {
-            y: 0,
-            opacity: 1,
-            transition: { duration: 0.4, ease: "easeOut" }
+    const handleStoreClick = async (shop) => {
+        if (selectedShop?.id === shop.id) {
+            setSelectedShop(null);
+            setShopProducts([]);
+            return;
+        }
+        setSelectedShop(shop);
+        setLoadingProducts(true);
+        try {
+            const pq = query(collection(db, 'shop_products'), where('shop_id', '==', shop.id));
+            const pSnap = await getDocs(pq);
+            const products = pSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+            setShopProducts(products);
+        } catch (err) {
+            console.error('Error fetching products:', err);
+        } finally {
+            setLoadingProducts(false);
+        }
+    };
+
+    const toggleMenu = (e, shopId) => {
+        e.stopPropagation();
+        setActiveMenu(activeMenu === shopId ? null : shopId);
+    };
+
+    const handleEditStore = (e, shop) => {
+        e.stopPropagation();
+        setActiveMenu(null);
+        // Note: Assumes /vendor/setup-shop can take an edit param or we just redirect there
+        navigate(`/vendor/setup-shop?edit=${shop.id}`);
+    };
+
+    const handleViewStore = (e, shop) => {
+        e.stopPropagation();
+        setActiveMenu(null);
+        handleStoreClick(shop); // Just expands the card inline
+    };
+
+    const handleDeleteClick = (e, shop) => {
+        e.stopPropagation();
+        setActiveMenu(null);
+        setStoreToDelete(shop);
+    };
+
+    const confirmDeleteStore = async () => {
+        if (!storeToDelete || !user?.uid) return;
+
+        // Security check
+        if (storeToDelete.vendor_id !== user.uid && storeToDelete.vendorId !== user.uid) {
+            alert('Unauthorized to delete this store.');
+            setStoreToDelete(null);
+            return;
+        }
+
+        setIsDeleting(true);
+
+        try {
+            // Delete all products associated with this store
+            const pq = query(collection(db, 'shop_products'), where('shop_id', '==', storeToDelete.id));
+            const pSnap = await getDocs(pq);
+
+            // Wait: since there can be many, loop docs sequentially (or batch them if < 500)
+            const batch = writeBatch(db);
+            pSnap.docs.forEach(d => {
+                batch.delete(d.ref);
+            });
+            await batch.commit();
+
+            // Delete from vendors_shops
+            await deleteDoc(doc(db, 'vendors_shops', storeToDelete.id));
+
+            // Delete from vendors (map collection)
+            await deleteDoc(doc(db, 'vendors', storeToDelete.id));
+
+            // Remove from UI
+            setShops(prev => prev.filter(s => s.id !== storeToDelete.id));
+            if (selectedShop?.id === storeToDelete.id) {
+                setSelectedShop(null);
+                setShopProducts([]);
+            }
+
+            setSuccessMessage('Store deleted successfully.');
+            setTimeout(() => setSuccessMessage(''), 3000);
+            setStoreToDelete(null);
+        } catch (err) {
+            console.error('Error deleting store:', err);
+            alert('Failed to delete store. Please try again.');
+        } finally {
+            setIsDeleting(false);
         }
     };
 
     return (
-        <motion.div
-            className="vendor-dashboard-premium"
-            variants={containerVariants}
-            initial="hidden"
-            animate="visible"
-        >
-            {/* 1️⃣ TOP HEADER SECTION */}
-            <header className="vd-header-section">
-                <div className="vd-header-left">
-                    <div className="vd-profile-img-wrapper">
-                        <img
-                            src={user?.photoURL || 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=150&q=80'}
-                            alt="Vendor Logo"
-                            className="vd-vendor-logo"
-                        />
-                    </div>
-                    <div className="vd-store-info">
-                        <h1 className="vd-store-name">{user?.shopName || 'Cerquita Artisan Store'}</h1>
-                        <span className="vd-vendor-id">Vendor ID: {user?.uid?.slice(0, 8).toUpperCase() || 'VND-2024'}</span>
-                    </div>
-                </div>
-                <div className="vd-header-right">
-                    <button className="vd-icon-btn">
-                        <span className="icon">notifications</span>
-                        <div className="notification-dot" />
-                    </button>
-                    <button className="vd-icon-btn">
-                        <span className="icon">settings</span>
-                    </button>
+        <div className="vd-dashboard-root">
+            {/* Header */}
+            <header className="vd-main-header">
+                <div className="vd-title-group">
+                    <h1 className="vd-page-title">Vendor Dashboard</h1>
+                    <p className="vd-page-subtitle">Manage your marketplace presence</p>
                 </div>
             </header>
 
-            <div className="vd-verification-badge-container">
-                <div className="vd-verified-badge">
-                    <span className="icon">verified</span>
-                    <span>Verified Cerquita Partner</span>
-                </div>
+            <div className="vd-content-container">
+                <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="vd-tab-content"
+                >
+                    {/* Action Buttons Row */}
+                    <div className="vd-actions-row">
+                        <button className="vd-btn-primary" onClick={() => navigate('/vendor/setup-shop')}>
+                            <span className="material-icons">add_business</span>
+                            Add Shop Details
+                        </button>
+                    </div>
+
+                    {/* YOUR STORES SECTION */}
+                    <section className="vd-section">
+                        <h2 className="vd-section-label">YOUR STORES</h2>
+
+                        {loadingShops ? (
+                            <div className="vd-loading-state">Loading stores...</div>
+                        ) : shops.length === 0 ? (
+                            <div className="vd-empty-box">
+                                <span className="material-icons vd-empty-icon">storefront</span>
+                                <p>No stores registered yet.</p>
+                                <button className="vd-create-shop-btn" onClick={() => navigate('/vendor/setup-shop')}>
+                                    Create First Shop
+                                </button>
+                            </div>
+                        ) : (
+                            <div className="vd-stores-grid">
+                                {shops.map(shop => (
+                                    <div key={shop.id}>
+                                        {/* Store Card */}
+                                        <div
+                                            className={`vd-store-card-premium ${selectedShop?.id === shop.id ? 'active' : ''}`}
+                                            onClick={() => handleStoreClick(shop)}
+                                        >
+                                            <div className="vd-card-left">
+                                                {(shop.image || shop.store_image) ? (
+                                                    <img src={shop.image || shop.store_image} alt={shop.business_name} />
+                                                ) : (
+                                                    <div className="vd-img-placeholder">
+                                                        <span className="material-icons">store</span>
+                                                    </div>
+                                                )}
+                                            </div>
+                                            <div className="vd-card-right">
+                                                <div className="vd-card-info">
+                                                    <h3>{shop.business_name}</h3>
+                                                    <div className="vd-card-meta-top">
+                                                        <span className="category">{shop.category}</span>
+
+                                                        <div className="vd-store-options">
+                                                            <button
+                                                                className="vd-options-btn"
+                                                                onClick={(e) => toggleMenu(e, shop.id)}
+                                                            >
+                                                                <span className="material-icons">more_vert</span>
+                                                            </button>
+                                                            {activeMenu === shop.id && (
+                                                                <div className="vd-options-menu">
+                                                                    <button onClick={(e) => handleViewStore(e, shop)}>
+                                                                        <span className="material-icons">visibility</span> View Store
+                                                                    </button>
+                                                                    <button onClick={(e) => handleEditStore(e, shop)}>
+                                                                        <span className="material-icons">edit</span> Edit Store
+                                                                    </button>
+                                                                    <button className="delete" onClick={(e) => handleDeleteClick(e, shop)}>
+                                                                        <span className="material-icons">delete</span> Delete Store
+                                                                    </button>
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                    <p className="location">
+                                                        <span className="material-icons">location_on</span>
+                                                        {shop.city}
+                                                    </p>
+                                                </div>
+                                                <div className="vd-card-action-area">
+                                                    <div className="vd-prod-count">
+                                                        Total Products: <b>{shop.productCount || 0}</b>
+                                                    </div>
+                                                    <span className="vd-expand-hint">
+                                                        {selectedShop?.id === shop.id ? 'Click to collapse' : 'Click to view'}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* Inline Store Expansion */}
+                                        <AnimatePresence>
+                                            {selectedShop?.id === shop.id && (
+                                                <motion.div
+                                                    className="vd-store-expanded"
+                                                    initial={{ opacity: 0, height: 0 }}
+                                                    animate={{ opacity: 1, height: 'auto' }}
+                                                    exit={{ opacity: 0, height: 0 }}
+                                                    transition={{ duration: 0.35, ease: 'easeInOut' }}
+                                                >
+                                                    {/* Store Banner */}
+                                                    <div className="vd-store-banner">
+                                                        {(selectedShop.banner_image || selectedShop.store_image || selectedShop.image) ? (
+                                                            <img src={selectedShop.banner_image || selectedShop.store_image || selectedShop.image} alt={selectedShop.business_name} />
+                                                        ) : (
+                                                            <div className="vd-banner-placeholder">
+                                                                <span className="material-icons">storefront</span>
+                                                            </div>
+                                                        )}
+                                                    </div>
+
+                                                    {/* Store Info */}
+                                                    <div className="vd-store-info">
+                                                        <h2 className="vd-store-name">{selectedShop.business_name}</h2>
+                                                        <div className="vd-store-meta">
+                                                            <span className="vd-store-category">{selectedShop.category}</span>
+
+                                                        </div>
+                                                        <p className="vd-store-location">
+                                                            <span className="material-icons">location_on</span>
+                                                            {selectedShop.city}
+                                                        </p>
+                                                    </div>
+
+                                                    {/* Products Section */}
+                                                    <div className="vd-products-section">
+                                                        <h3 className="vd-products-heading">PRODUCTS</h3>
+
+                                                        {loadingProducts ? (
+                                                            <div className="vd-loading-state">Loading products...</div>
+                                                        ) : shopProducts.length === 0 ? (
+                                                            <div className="vd-no-products">
+                                                                <span className="material-icons">inventory_2</span>
+                                                                <p>No products added yet</p>
+                                                                <button
+                                                                    className="vd-btn-primary"
+                                                                    onClick={() => navigate(`/vendor/add-product?shopId=${selectedShop.id}`)}
+                                                                >
+                                                                    <span className="material-icons">add_circle</span>
+                                                                    Add First Product
+                                                                </button>
+                                                            </div>
+                                                        ) : (
+                                                            <div className="vd-products-grid">
+                                                                {shopProducts.map(product => (
+                                                                    <div key={product.id} className="vd-product-card">
+                                                                        <div className="vd-product-img-wrap">
+                                                                            {(product.image || product.product_image) ? (
+                                                                                <img src={product.image || product.product_image} alt={product.name} />
+                                                                            ) : (
+                                                                                <div className="vd-product-img-placeholder">
+                                                                                    <span className="material-icons">image</span>
+                                                                                </div>
+                                                                            )}
+                                                                        </div>
+                                                                        <div className="vd-product-info">
+                                                                            <h4 className="vd-product-name">{product.name}</h4>
+                                                                            <p className="vd-product-price">₹{product.price}</p>
+                                                                            <div className="vd-product-stock">
+                                                                                <span>Stock: {product.stock_quantity || 0}</span>
+                                                                            </div>
+                                                                            <div className="vd-product-actions">
+                                                                                <button
+                                                                                    className="vd-prod-action-btn edit"
+                                                                                    onClick={(e) => { e.stopPropagation(); navigate(`/vendor/edit-product/${product.id}`); }}
+                                                                                >
+                                                                                    <span className="material-icons">edit</span>
+                                                                                </button>
+                                                                                <button
+                                                                                    className="vd-prod-action-btn delete"
+                                                                                    onClick={(e) => { e.stopPropagation(); handleDeleteProduct(product.id); }}
+                                                                                >
+                                                                                    <span className="material-icons">delete</span>
+                                                                                </button>
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+                                                                ))}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </motion.div>
+                                            )}
+                                        </AnimatePresence>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </section>
+                </motion.div>
             </div>
 
-            {/* 2️⃣ LIVE STATUS CARD */}
-            <motion.section className="vd-status-container" variants={itemVariants}>
-                <div className={`vd-live-card ${!isLive ? 'is-off' : ''}`}>
-                    <div className="vd-live-content">
-                        <div className="vd-live-text">
-                            <h3>Live on Map</h3>
-                            <p>Your store is visible to nearby customers</p>
-                        </div>
-                        <div
-                            className={`vd-toggle ${isLive ? 'active' : ''}`}
-                            onClick={() => setIsLive(!isLive)}
-                        >
-                            <div className="vd-toggle-handle" />
-                        </div>
-                    </div>
-                    <div className="vd-map-preview">
-                        <div className="vd-map-placeholder">
-                            <span className="icon">location_on</span>
-                            <span>Live Map View active</span>
-                        </div>
-                    </div>
-                </div>
-            </motion.section>
-
-            {/* 3️⃣ QUICK OVERVIEW CARDS (2x grid) */}
-            <section className="vd-stats-grid">
-                <motion.div className="vd-stat-card" variants={itemVariants} whileHover={{ y: -5 }}>
-                    <div className="vd-stat-icon-wrapper revenue">
-                        <span className="icon">payments</span>
-                    </div>
-                    <div className="vd-stat-details">
-                        <span className="vd-stat-value">₹<AnimatedNumber value={stats.revenue} /></span>
-                        <span className="vd-stat-label">Total Revenue</span>
-                        <span className="vd-stat-change positive">+12.5%</span>
-                    </div>
-                </motion.div>
-
-                <motion.div className="vd-stat-card" variants={itemVariants} whileHover={{ y: -5 }}>
-                    <div className="vd-stat-icon-wrapper orders">
-                        <span className="icon">shopping_bag</span>
-                    </div>
-                    <div className="vd-stat-details">
-                        <span className="vd-stat-value"><AnimatedNumber value={stats.orders} /></span>
-                        <span className="vd-stat-label">Orders Today</span>
-                        <span className="vd-stat-change positive">+2</span>
-                    </div>
-                </motion.div>
-
-                <motion.div className="vd-stat-card" variants={itemVariants} whileHover={{ y: -5 }}>
-                    <div className="vd-stat-icon-wrapper visits">
-                        <span className="icon">groups</span>
-                    </div>
-                    <div className="vd-stat-details">
-                        <span className="vd-stat-value"><AnimatedNumber value={stats.visits} /></span>
-                        <span className="vd-stat-label">Store Visits</span>
-                        <span className="vd-stat-change positive">+8%</span>
-                    </div>
-                </motion.div>
-
-                <motion.div className="vd-stat-card" variants={itemVariants} whileHover={{ y: -5 }}>
-                    <div className="vd-stat-icon-wrapper stock">
-                        <span className="icon">warning</span>
-                    </div>
-                    <div className="vd-stat-details">
-                        <span className="vd-stat-value"><AnimatedNumber value={stats.lowStock} /></span>
-                        <span className="vd-stat-label">Low Stock</span>
-                        <span className="vd-stat-change negative">Critical</span>
-                    </div>
-                </motion.div>
-            </section>
-
-            {/* 4️⃣ QUICK ACTION BUTTONS */}
-            <section className="vd-actions-section">
-                <h2 className="vd-section-title">Quick Actions</h2>
-                <div className="vd-actions-stack">
-                    <motion.button
-                        className="vd-action-btn"
-                        variants={itemVariants}
-                        whileTap={{ scale: 0.98 }}
+            {/* Success Toast */}
+            <AnimatePresence>
+                {successMessage && (
+                    <motion.div
+                        className="vd-toast-success"
+                        initial={{ opacity: 0, y: 50 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: 50 }}
                     >
-                        <span className="icon">add_circle_outline</span>
-                        <span>Add New Product</span>
-                    </motion.button>
-                    <motion.button
-                        className="vd-action-btn"
-                        variants={itemVariants}
-                        whileTap={{ scale: 0.98 }}
-                    >
-                        <span className="icon">inventory_2</span>
-                        <span>View Inventory</span>
-                    </motion.button>
-                    <motion.button
-                        className="vd-action-btn"
-                        variants={itemVariants}
-                        whileTap={{ scale: 0.98 }}
-                    >
-                        <span className="icon">assignment</span>
-                        <span>View Orders</span>
-                    </motion.button>
-                </div>
-            </section>
+                        <span className="material-icons">check_circle</span>
+                        {successMessage}
+                    </motion.div>
+                )}
+            </AnimatePresence>
 
-            {/* 5️⃣ RECENT ORDERS PREVIEW */}
-            <section className="vd-recent-orders-section">
-                <div className="vd-section-header">
-                    <h2 className="vd-section-title">Recent Orders</h2>
-                    <button className="vd-view-all-btn">View All</button>
-                </div>
-                <div className="vd-orders-list">
-                    {recentOrders.map((order, idx) => (
+            {/* Delete Confirmation Modal */}
+            <AnimatePresence>
+                {storeToDelete && (
+                    <motion.div
+                        className="vd-modal-overlay"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        onClick={() => !isDeleting && setStoreToDelete(null)}
+                    >
                         <motion.div
-                            key={order.id}
-                            className="vd-order-card"
-                            variants={itemVariants}
+                            className="vd-modal-content"
+                            initial={{ scale: 0.9, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            exit={{ scale: 0.9, opacity: 0 }}
+                            onClick={(e) => e.stopPropagation()}
                         >
-                            <div className="vd-order-main">
-                                <div className="vd-order-info">
-                                    <span className="vd-order-id">{order.id}</span>
-                                    <span className="vd-order-customer">{order.customer}</span>
-                                </div>
-                                <div className="vd-order-amount">₹{order.amount}</div>
+                            <div className="vd-modal-header">
+                                <span className="material-icons vd-modal-icon-danger">warning</span>
+                                <h2>Delete Store?</h2>
                             </div>
-                            <div className="vd-order-footer">
-                                <span className={`vd-status-badge ${order.status.toLowerCase()}`}>
-                                    {order.status}
-                                </span>
-                                <button className="vd-accept-btn">Accept</button>
+                            <div className="vd-modal-body">
+                                <p>Are you sure you want to delete <strong>{storeToDelete.business_name}</strong>?</p>
+                                <p className="vd-modal-warning">All products associated with this store will also be removed. This action cannot be undone.</p>
+                            </div>
+                            <div className="vd-modal-actions">
+                                <button
+                                    className="vd-btn-cancel"
+                                    onClick={() => setStoreToDelete(null)}
+                                    disabled={isDeleting}
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    className="vd-btn-delete"
+                                    onClick={confirmDeleteStore}
+                                    disabled={isDeleting}
+                                >
+                                    {isDeleting ? 'Deleting...' : 'Delete'}
+                                </button>
                             </div>
                         </motion.div>
-                    ))}
-                </div>
-            </section>
-
-            {/* 6️⃣ LOW STOCK ALERT SECTION */}
-            <section className="vd-inventory-alerts-section">
-                <h2 className="vd-section-title">Inventory Alerts</h2>
-                <div className="vd-alerts-list">
-                    {lowStockProducts.map(product => (
-                        <motion.div
-                            key={product.id}
-                            className="vd-alert-item"
-                            variants={itemVariants}
-                        >
-                            <div className="vd-alert-product">
-                                <img src={product.image} alt={product.name} />
-                                <div className="vd-alert-product-info">
-                                    <span className="vd-alert-name">{product.name}</span>
-                                    <span className="vd-alert-stock">Only {product.stock} units left</span>
-                                </div>
-                            </div>
-                            <button className="vd-restock-btn">Restock</button>
-                        </motion.div>
-                    ))}
-                </div>
-            </section>
-
-            {/* 7️⃣ BOTTOM NAVIGATION BAR */}
-            <nav className="vd-bottom-nav">
-                <div className="vd-nav-item active">
-                    <span className="icon">dashboard</span>
-                    <span>Dashboard</span>
-                </div>
-                <div className="vd-nav-item">
-                    <span className="icon">inventory</span>
-                    <span>Inventory</span>
-                </div>
-                <div className="vd-nav-item">
-                    <span className="icon">shopping_cart</span>
-                    <span>Orders</span>
-                </div>
-                <div className="vd-nav-item">
-                    <span className="icon">analytics</span>
-                    <span>Analytics</span>
-                </div>
-                <div className="vd-nav-item">
-                    <span className="icon">person</span>
-                    <span>Profile</span>
-                </div>
-            </nav>
-        </motion.div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+        </div>
     );
 }

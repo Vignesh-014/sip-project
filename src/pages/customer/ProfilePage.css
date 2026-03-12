@@ -1,138 +1,439 @@
-.profile-page {
-    padding: calc(var(--navbar-height) + var(--space-4)) var(--space-4) calc(var(--bottom-nav-height) + var(--space-4));
-    max-width: 600px;
-    margin: 0 auto;
+/* ============================================================
+   Customer Profile Page — Premium iOS-style redesign
+   react-icons (Feather set) for all icons
+   ============================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+/* ── Page Shell ── */
+.cprofile-page {
+    min-height: 100vh;
+    background: #f5f5f5;
+    font-family: 'Inter', sans-serif;
+    padding-bottom: calc(var(--bottom-nav-height, 64px) + 24px);
+    overflow-x: hidden;
 }
 
-.profile-card {
-    text-align: center;
-    padding: var(--space-8) var(--space-4);
-    background: linear-gradient(135deg, var(--color-primary), var(--color-secondary-dark));
-    border-radius: var(--radius-xl);
-    color: #fff;
-    margin-bottom: var(--space-6);
+/* ── Gradient Header ── */
+.cprofile-header {
+    background: var(--gradient-primary);
+    padding: calc(var(--navbar-height, 0px) + 20px) 20px 44px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    position: relative;
+    border-bottom-left-radius: 28px;
+    border-bottom-right-radius: 28px;
 }
 
-.profile-avatar {
-    width: 80px;
-    height: 80px;
-    border-radius: var(--radius-full);
-    background: rgba(255, 255, 255, 0.2);
+.cprofile-back-btn {
+    position: absolute;
+    top: calc(var(--navbar-height, 0px) + 16px);
+    left: 16px;
+    background: rgba(255, 255, 255, 0.18);
+    border: none;
+    border-radius: 50%;
+    width: 36px;
+    height: 36px;
     display: flex;
     align-items: center;
     justify-content: center;
-    margin: 0 auto var(--space-3);
+    cursor: pointer;
+    transition: background 0.2s;
 }
 
-.profile-card h2 {
-    font-size: var(--font-size-xl);
+.cprofile-back-btn:hover {
+    background: rgba(255, 255, 255, 0.28);
 }
 
-.profile-email {
-    color: rgba(255, 255, 255, 0.8);
-    margin-bottom: var(--space-2);
-}
-
-.profile-card .badge {
-    background: rgba(255, 255, 255, 0.2);
+.cprofile-header-title {
+    position: absolute;
+    top: calc(var(--navbar-height, 0px) + 19px);
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 16px;
+    font-weight: 600;
     color: #fff;
+    margin: 0;
+    letter-spacing: 0.2px;
 }
 
-.profile-sections {
+/* Avatar */
+.cprofile-avatar-wrap {
+    width: 90px;
+    height: 90px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.18);
+    border: 3px solid rgba(255, 255, 255, 0.75);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 32px;
+    margin-bottom: 12px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+}
+
+.cprofile-name {
+    font-size: 21px;
+    font-weight: 700;
+    color: #fff;
+    margin: 0;
+}
+
+.cprofile-email {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.82);
+    margin: 0 0 4px;
+}
+
+/* ── Scrollable Body ── */
+.cprofile-body {
+    padding: 20px 16px 0;
+    max-width: 600px;
+    margin: 0 auto;
     display: flex;
     flex-direction: column;
-    gap: var(--space-5);
 }
 
-.profile-section h3 {
-    font-size: var(--font-size-sm);
+/* Section label */
+.cprofile-section-label {
+    font-size: 11px;
     font-weight: 600;
-    color: var(--color-text-secondary);
+    color: #6B7280;
+    letter-spacing: 1.1px;
     text-transform: uppercase;
-    letter-spacing: 1px;
-    margin-bottom: var(--space-3);
+    margin: 20px 4px 8px;
 }
 
-.profile-section {
-    animation-fill-mode: both;
-}
-
-.profile-menu {
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
+/* ── White Card ── */
+.cprofile-card {
+    background: #FFFFFF;
+    border-radius: 16px;
+    box-shadow:
+        0 2px 12px rgba(0, 0, 0, 0.06),
+        0 1px 4px rgba(0, 0, 0, 0.04);
     overflow: hidden;
 }
 
-.profile-menu-item {
+/* ── Row ── */
+.cprofile-row {
     display: flex;
     align-items: center;
-    gap: var(--space-4);
-    padding: var(--space-4);
-    border-bottom: 1px solid var(--color-border);
-    transition: background var(--transition-fast);
+    gap: 13px;
+    padding: 14px 16px;
+    transition: background 0.15s ease;
+    cursor: default;
 }
 
-.profile-menu-item:last-child {
-    border-bottom: none;
-}
-
-.profile-menu-item.clickable {
+.cprofile-row.clickable {
     cursor: pointer;
 }
 
-.profile-menu-item.clickable:hover {
-    background: var(--color-surface-hover);
+.cprofile-row.clickable:hover {
+    background: #f9f9f9;
 }
 
-.profile-menu-item>.icon {
+/* Duotone Icon Badge */
+.cprofile-icon-badge {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--color-primary-bg);
     color: var(--color-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
 }
 
-.profile-menu-item div {
+/* Row typography */
+.cprofile-row-label {
+    font-size: 15px;
+    font-weight: 500;
+    color: #1B1B1B;
+    flex: 1;
+    white-space: nowrap;
+}
+
+.cprofile-row-value {
+    font-size: 14px;
+    color: #6B7280;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 145px;
+    text-align: right;
+}
+
+.cprofile-row-value--sm {
+    font-size: 12.5px;
+    max-width: 125px;
+}
+
+.cprofile-chevron {
+    color: #C8C8C8;
+    flex-shrink: 0;
+}
+
+/* Thin divider */
+.cprofile-divider {
+    height: 1px;
+    background: #E0E0E0;
+    margin: 0 16px;
+}
+
+/* About App sub-label */
+.cprofile-about-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
     flex: 1;
 }
 
-.profile-menu-item strong {
-    display: block;
-    font-size: var(--font-size-sm);
+.cprofile-sub {
+    font-size: 12px;
+    color: #6B7280;
 }
 
-.profile-menu-item span {
-    font-size: var(--font-size-xs);
-    color: var(--color-text-hint);
-}
-
-.theme-toggle-track {
-    width: 44px;
-    height: 24px;
-    border-radius: 12px;
-    background: var(--color-border);
+/* ── iOS-style Toggle ── */
+.cprofile-toggle-track {
+    width: 50px;
+    height: 28px;
+    border-radius: 14px;
+    background: #D1D5DB;
     position: relative;
-    transition: background var(--transition-fast);
+    transition: background 0.25s ease;
+    flex-shrink: 0;
 }
 
-.theme-toggle-track.active {
+.cprofile-toggle-track.on {
     background: var(--color-primary);
 }
 
-.theme-toggle-thumb {
-    width: 20px;
-    height: 20px;
+.cprofile-toggle-thumb {
+    width: 22px;
+    height: 22px;
     border-radius: 50%;
     background: #fff;
     position: absolute;
-    top: 2px;
-    left: 2px;
-    transition: transform var(--transition-fast);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+    top: 3px;
+    left: 3px;
+    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.22);
 }
 
-.theme-toggle-track.active .theme-toggle-thumb {
-    transform: translateX(20px);
+.cprofile-toggle-track.on .cprofile-toggle-thumb {
+    transform: translateX(22px);
 }
 
-.profile-logout {
+/* ── Logout Button ── */
+.cprofile-logout-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
     width: 100%;
-    animation-fill-mode: both;
+    margin-top: 28px;
+    padding: 16px;
+    border: none;
+    border-radius: 50px;
+    background: #F87171;
+    color: #fff;
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 1.6px;
+    cursor: pointer;
+    box-shadow: 0 4px 18px rgba(248, 113, 113, 0.32);
+    transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.cprofile-logout-btn:hover {
+    background: #EF4444;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 24px rgba(248, 113, 113, 0.42);
+}
+
+.cprofile-logout-btn:active {
+    transform: translateY(0);
+    box-shadow: 0 2px 10px rgba(248, 113, 113, 0.28);
+}
+
+/* ── MODALS (Slide Overlays) ── */
+.cprofile-modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: #f5f5f5;
+    /* Match shell background */
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    animation: slideInRight 0.3s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+}
+
+@keyframes slideInRight {
+    from {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+.cprofile-modal-header {
+    background: var(--gradient-primary);
+    padding: calc(var(--navbar-height, 0px) + 20px) 20px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: #fff;
+    border-bottom-left-radius: 20px;
+    border-bottom-right-radius: 20px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.cprofile-modal-header h3 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.cprofile-icon-btn {
+    background: rgba(255, 255, 255, 0.2);
+    border: none;
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    cursor: pointer;
+}
+
+.cprofile-modal-body {
+    padding: 24px;
+    flex: 1;
+    overflow-y: auto;
+    max-width: 600px;
+    width: 100%;
+    margin: 0 auto;
+}
+
+/* Modal Form Styles */
+.cprofile-form-group {
+    margin-bottom: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.cprofile-form-group label {
+    font-size: 14px;
+    font-weight: 600;
+    color: #374151;
+}
+
+.cprofile-input {
+    width: 100%;
+    padding: 14px 16px;
+    border: 1px solid #D1D5DB;
+    border-radius: 12px;
+    font-size: 16px;
+    font-family: 'Inter', sans-serif;
+    outline: none;
+    transition: border-color 0.2s;
+    background: #fff;
+}
+
+.cprofile-input:focus {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px var(--color-primary-bg);
+}
+
+.cprofile-save-btn {
+    width: 100%;
+    padding: 16px;
+    background: var(--color-primary);
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(15, 118, 110, 0.3);
+    transition: transform 0.15s, background 0.15s;
+    margin-top: auto;
+}
+
+.cprofile-save-btn:active {
+    transform: translateY(2px);
+    background: var(--color-primary-active);
+}
+
+.cprofile-save-btn:disabled {
+    background: #8cc5a2;
+    cursor: not-allowed;
+    box-shadow: none;
+    transform: none;
+}
+
+.cprofile-error-text {
+    color: #EF4444;
+    font-size: 13px;
+    background: #FEE2E2;
+    padding: 10px 12px;
+    border-radius: 8px;
+    margin-bottom: 16px;
+    margin-top: -8px;
+}
+
+/* Modals Lists (Language) */
+.cprofile-list {
+    background: #fff;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+}
+
+.cprofile-list-item {
+    padding: 16px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #f1f1f1;
+    font-size: 16px;
+    font-weight: 500;
+    color: #1f2937;
+    cursor: pointer;
+}
+
+.cprofile-list-item:last-child {
+    border-bottom: none;
+}
+
+.cprofile-list-item.selected {
+    background: #F6FBF6;
+    color: var(--color-primary);
+    font-weight: 600;
+}
+
+/* FAQ section */
+.cprofile-faq h4 {
+    margin: 20px 0 8px;
+    color: #1f2937;
+}
+
+.cprofile-faq p {
+    color: #4b5563;
+    font-size: 14px;
+    line-height: 1.5;
+    margin: 0;
 }

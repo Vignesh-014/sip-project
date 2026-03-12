@@ -99,7 +99,7 @@
 }
 
 .pd-rating {
-    background: #4CAF50;
+    background: var(--color-primary);
     color: #fff;
     padding: 6px 12px;
     border-radius: 10px;
@@ -243,6 +243,20 @@
     color: #ff4757;
     border-color: #ffdce0;
     background: #fff5f6;
+}
+
+.pd-main-action-btn.full-width {
+    width: 100%;
+}
+
+.tile-val.green-price {
+    color: #22c55e;
+}
+
+.pd-unit {
+    font-size: 12px;
+    font-weight: 500;
+    color: #888;
 }
 
 .pd-main-action-btn {

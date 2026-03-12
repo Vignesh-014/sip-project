@@ -138,3 +138,99 @@
     background: #FFEBEE;
     color: var(--color-error);
 }
+
+/* ─── NAVBAR LEFT: brand + location pill ─── */
+.navbar-left {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+/* ─── LOCATION PILL ─── */
+.nav-loc-btn {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 12px 5px 8px;
+    border-radius: 999px;
+    background: var(--color-surface-hover, #f1f5f9);
+    border: 1.5px solid var(--color-border, #e2e8f0);
+    color: var(--color-text-secondary);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    max-width: 220px;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.nav-loc-btn:hover:not(:disabled) {
+    background: var(--color-primary-bg);
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+}
+
+.nav-loc-btn.has-loc {
+    color: var(--color-primary);
+    border-color: var(--color-primary);
+    background: var(--color-primary-bg);
+}
+
+.nav-loc-btn.detecting {
+    opacity: 0.7;
+    cursor: wait;
+}
+
+.nav-loc-icon {
+    font-size: 16px !important;
+    flex-shrink: 0;
+}
+
+/* Spin animation for the sync icon while detecting */
+.nav-loc-btn.detecting .nav-loc-icon {
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.nav-loc-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* error tooltip below navbar */
+.nav-loc-error {
+    position: fixed;
+    top: calc(var(--navbar-height) + 4px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: #ef4444;
+    color: #fff;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 6px 16px;
+    border-radius: 999px;
+    z-index: 9999;
+    white-space: nowrap;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+    animation: fadeInDown 0.2s ease;
+}
+
+@keyframes fadeInDown {
+    from {
+        opacity: 0;
+        transform: translateX(-50%) translateY(-6px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+    }
+}

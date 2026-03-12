@@ -14,11 +14,24 @@ export default function LoginScreen() {
     const [name, setName] = useState('');
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
-
     const [showPassword, setShowPassword] = useState(false);
+    const [waitingForAuth, setWaitingForAuth] = useState(false);
 
-    const { login, signup } = useAuth();
+    const { login, signup, isAuthenticated, role } = useAuth();
     const navigate = useNavigate();
+
+    // After Firebase login succeeds, navigate based on the role the USER CHOSE
+    // (roleParam from URL), not the stored Firestore role. This means a user
+    // who picks "Customer" on the role selection screen always goes to the
+    // customer dashboard, regardless of what was previously stored in Firestore.
+    useEffect(() => {
+        if (waitingForAuth && isAuthenticated) {
+            setWaitingForAuth(false);
+            if (roleParam === 'vendor') navigate('/vendor', { replace: true });
+            else if (roleParam === 'admin') navigate('/admin', { replace: true });
+            else navigate('/customer/discovery', { replace: true });
+        }
+    }, [waitingForAuth, isAuthenticated, roleParam, navigate]);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -27,17 +40,17 @@ export default function LoginScreen() {
 
         try {
             if (isLogin) {
-                await login(email, password);
+                await login(email, password, roleParam);
             } else {
                 await signup(email, password, {
                     role: roleParam,
                     name: name
                 });
             }
-            navigate(`/${roleParam}`);
+            // Signal that we are waiting for Firebase auth state to update
+            setWaitingForAuth(true);
         } catch (err) {
             setError(err.message || 'An error occurred during authentication');
-        } finally {
             setLoading(false);
         }
     };
@@ -92,7 +105,7 @@ export default function LoginScreen() {
                         className="portal-subtitle"
                     >
                         {isLogin
-                            ? 'The boutique marketplace experience awaits'
+                            ? 'The local marketplace experience awaits'
                             : 'Start your journey in the local luxury circle'
                         }
                     </motion.p>

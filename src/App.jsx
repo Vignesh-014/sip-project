@@ -1,9 +1,9 @@
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
-import { WishlistProvider } from './context/WishlistContext';
+
 import { AnimatePresence } from 'framer-motion';
-import { useEffect } from 'react';
+
 
 import Navbar from './components/Navbar';
 import BottomNav from './components/BottomNav';
@@ -16,37 +16,30 @@ import LoginScreen from './pages/customer/LoginScreen';
 
 // Customer Pages
 import HomeScreen from './pages/customer/HomeScreen';
-import StoreDiscovery from './pages/customer/StoreDiscovery';
+// import StoreDiscovery from './pages/customer/StoreDiscovery';
 import ProductDetails from './pages/customer/ProductDetails';
+import ProductStores from './pages/customer/ProductStores';
 import StoreDetails from './pages/customer/StoreDetails';
-import WishlistPage from './pages/customer/WishlistPage';
+import StoreLocation from './pages/customer/StoreLocation';
+
 import ProfilePage from './pages/customer/ProfilePage';
+import CustomerMap from './pages/customer/CustomerMap';
+import CustomerNavigation from './pages/customer/CustomerNavigation';
 
 // Vendor Pages
 import VendorDashboard from './pages/vendor/VendorDashboard';
 import ProductManagement from './pages/vendor/ProductManagement';
 import AddEditProduct from './pages/vendor/AddEditProduct';
 import VendorProfile from './pages/vendor/VendorProfile';
+import ShopRegistration from './pages/vendor/ShopRegistration';
+import VendorLayout from './components/vendor/VendorLayout';
 
 // Admin Pages
 import AdminDashboard from './pages/admin/AdminDashboard';
 import VendorApproval from './pages/admin/VendorApproval';
 import CategoryManagement from './pages/admin/CategoryManagement';
 import UserManagement from './pages/admin/UserManagement';
-
-import { seedFirestore } from './utils/seedFirestore';
-
 function ProtectedRoute({ children, allowedRoles }) {
-    const { isAuthenticated, role, loading } = useAuth();
-
-    useEffect(() => {
-        // Run seed once in development to populate Firestore with new data model
-        seedFirestore();
-    }, []);
-
-    if (loading) return null;
-    if (!isAuthenticated) return <Navigate to="/role-selection" replace />;
-    if (allowedRoles && !allowedRoles.includes(role)) return <Navigate to="/" replace />;
     return children;
 }
 
@@ -72,7 +65,7 @@ function AppRoutes() {
                                     <BottomNav />
                                 </>
                             } />
-                            <Route path="/store/:id" element={
+                            <Route path="/store/:storeId" element={
                                 <>
                                     <StoreDetails />
                                     <BottomNav />
@@ -84,7 +77,22 @@ function AppRoutes() {
                                     <BottomNav />
                                 </>
                             } />
-                            <Route path="/wishlist" element={<><WishlistPage /><BottomNav /></>} />
+                            <Route path="/product/:id/stores" element={
+                                <>
+                                    <ProductStores />
+                                    <BottomNav />
+                                </>
+                            } />
+                            <Route path="/category/:categoryName" element={
+                                <>
+                                    <HomeScreen />
+                                    <BottomNav />
+                                </>
+                            } />
+                            <Route path="/map" element={<><CustomerMap /><BottomNav /></>} />
+                            <Route path="/navigate/:storeId" element={<CustomerNavigation />} />
+                            <Route path="/store-location/:storeId" element={<StoreLocation />} />
+
                             <Route path="/profile" element={<><ProfilePage /><BottomNav /></>} />
                         </Routes>
                     </ProtectedRoute>
@@ -93,32 +101,29 @@ function AppRoutes() {
                 {/* Vendor routes */}
                 <Route path="/vendor/*" element={
                     <ProtectedRoute allowedRoles={['vendor']}>
-                        <>
-                            <Navbar />
-                            <Sidebar />
+                        <VendorLayout>
                             <Routes>
                                 <Route path="/" element={<VendorDashboard />} />
+                                <Route path="/store/:storeId" element={<StoreDetails />} />
+                                <Route path="/setup-shop" element={<ShopRegistration />} />
                                 <Route path="/products" element={<ProductManagement />} />
                                 <Route path="/add-product" element={<AddEditProduct />} />
+                                <Route path="/edit-product/:id" element={<AddEditProduct />} />
                                 <Route path="/profile" element={<VendorProfile />} />
                             </Routes>
-                        </>
+                        </VendorLayout>
                     </ProtectedRoute>
                 } />
 
                 {/* Admin routes */}
                 <Route path="/admin/*" element={
                     <ProtectedRoute allowedRoles={['admin']}>
-                        <>
-                            <Navbar />
-                            <Sidebar />
-                            <Routes>
-                                <Route path="/" element={<AdminDashboard />} />
-                                <Route path="/vendors" element={<VendorApproval />} />
-                                <Route path="/categories" element={<CategoryManagement />} />
-                                <Route path="/users" element={<UserManagement />} />
-                            </Routes>
-                        </>
+                        <Routes>
+                            <Route path="/" element={<AdminDashboard />} />
+                            <Route path="/vendors" element={<VendorApproval />} />
+                            <Route path="/categories" element={<CategoryManagement />} />
+                            <Route path="/users" element={<UserManagement />} />
+                        </Routes>
                     </ProtectedRoute>
                 } />
 
@@ -143,9 +148,7 @@ export default function App() {
         <BrowserRouter>
             <ThemeProvider>
                 <AuthProvider>
-                    <WishlistProvider>
-                        <AppRoutes />
-                    </WishlistProvider>
+                    <AppRoutes />
                 </AuthProvider>
             </ThemeProvider>
         </BrowserRouter>

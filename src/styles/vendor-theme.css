@@ -1,0 +1,77 @@
+/* --- GLOBAL VENDOR THEME TOKENS --- */
+:root {
+    --primary: #0f766e;
+    /* teal green */
+    --primary-light: #10b981;
+    /* bright green */
+    --gradient: linear-gradient(135deg, #0f766e 0%, #10b981 100%);
+    --bg-main: #f5f5f5;
+    /* light gray page background */
+    --bg-card: #ffffff;
+    /* white cards */
+    --text-primary: #1a1a1a;
+    --text-secondary: #666666;
+    --sidebar-bg: #0c4a3e;
+    /* darker teal for sidebar */
+    --sidebar-active: #0f766e;
+}
+
+/* Apply to all vendor pages */
+.vendor-page {
+    background-color: var(--bg-main);
+    min-height: 100vh;
+}
+
+.vendor-card {
+    background: var(--bg-card);
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.btn-primary {
+    background: var(--gradient);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: opacity 0.2s;
+}
+
+.btn-primary:hover {
+    opacity: 0.9;
+}
+
+.btn-outline {
+    background: transparent;
+    border: 2px solid var(--primary);
+    color: var(--primary);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.btn-outline:hover {
+    background: rgba(26, 122, 94, 0.1);
+}
+
+.text-green {
+    color: var(--primary);
+}
+
+.badge-green {
+    background: #e8f5f0;
+    color: var(--primary);
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+/* Focus states for all inputs inside vendor elements */
+.vendor-page input:focus,
+.vendor-page select:focus,
+.vendor-page textarea:focus {
+    border-color: var(--primary) !important;
+    box-shadow: 0 0 0 3px rgba(26, 122, 94, 0.15) !important;
+    outline: none;
+}

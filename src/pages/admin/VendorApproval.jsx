@@ -56,9 +56,7 @@ export default function VendorApproval() {
                             <div className="va-card-info">
                                 <strong>{v.name}</strong>
                                 <span>{v.owner} · {v.category}</span>
-                                <span className="va-card-rating">
-                                    <span className="icon icon-sm" style={{ color: '#F9A825' }}>star</span> {v.rating} ({v.reviewCount})
-                                </span>
+
                             </div>
                             <span className="badge badge-success">Active</span>
                         </div>

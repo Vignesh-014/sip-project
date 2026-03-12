@@ -8,7 +8,11 @@ export function ThemeProvider({ children }) {
     });
 
     useEffect(() => {
-        document.documentElement.setAttribute('data-theme', theme);
+        if (theme === 'dark') {
+            document.body.classList.add('dark-theme');
+        } else {
+            document.body.classList.remove('dark-theme');
+        }
         localStorage.setItem('theme', theme);
     }, [theme]);
 

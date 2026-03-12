@@ -32,7 +32,7 @@
 }
 
 .nav-item-premium.active {
-    color: #16a34a;
+    color: var(--color-primary);
 }
 
 .nav-icon-wrap {
@@ -44,7 +44,7 @@
 
 .nav-item-premium.active .material-icons {
     transform: translateY(-2px);
-    text-shadow: 0 4px 10px rgba(22, 163, 74, 0.3);
+    text-shadow: 0 4px 10px rgba(15, 118, 110, 0.3);
 }
 
 .nav-badge-pill {

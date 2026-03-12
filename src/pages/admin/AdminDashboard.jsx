@@ -55,11 +55,12 @@ export default function AdminDashboard() {
                         { month: 'Dec', users: 1240, vendors: 85, products: 3200 },
                     ],
                     categoryDistribution: [
-                        { name: 'Fruits & Veg', value: 35 },
-                        { name: 'Street Food', value: 25 },
-                        { name: 'Groceries', value: 20 },
-                        { name: 'Clothing', value: 10 },
-                        { name: 'Electronics', value: 10 },
+                        { name: 'Groceries', value: 35 },
+                        { name: 'Food', value: 25 },
+                        { name: 'Pet Food', value: 15 },
+                        { name: 'Baby Products', value: 10 },
+                        { name: 'Utensils', value: 10 },
+                        { name: 'Lab Equipment', value: 5 },
                     ]
                 });
             } catch (error) {

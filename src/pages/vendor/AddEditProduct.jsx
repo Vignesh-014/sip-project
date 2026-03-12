@@ -1,45 +1,247 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { categories } from '../../data/mockData';
+import { doc, setDoc, getDoc, collection, addDoc, serverTimestamp, query, where, getDocs } from 'firebase/firestore';
+import { db } from '../../firebase';
+import { useAuth } from '../../context/AuthContext';
+import { compressImageToBase64 } from '../../utils/imageUtils';
 import './AddEditProduct.css';
 
+const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+const MAX_SIZE_MB = 5;
+const categories = ['Groceries', 'Food', 'Pet Food', 'Baby Products', 'Utensils', 'Lab Equipment'];
+
 export default function AddEditProduct() {
+    const { user } = useAuth();
     const navigate = useNavigate();
+    const { id } = useParams();
+    const [searchParams] = useSearchParams();
+    const shopIdFromUrl = searchParams.get('shopId');
+    const fileInputRef = useRef(null);
+
     const [form, setForm] = useState({
-        name: '', price: '', originalPrice: '', category: '', description: '', stockQty: '', unit: 'piece'
+        name: '',
+        price: '',
+        category: '',
+        description: '',
+        stockQty: '',
+        image_url: ''
     });
-    const [imagePreview, setImagePreview] = useState(null);
-    const [saving, setSaving] = useState(false);
+    const [shops, setShops] = useState([]);
+    const [selectedShopId, setSelectedShopId] = useState(shopIdFromUrl || '');
+    const [loading, setLoading] = useState(false);
     const [success, setSuccess] = useState(false);
+    const [error, setError] = useState('');
+    const [compressing, setCompressing] = useState(false);
+    const [imagePreview, setImagePreview] = useState(null);
+    const [imageFile, setImageFile] = useState(null);
+    const [imageError, setImageError] = useState('');
+    const [isDragging, setIsDragging] = useState(false);
+    const [imageUrl, setImageUrl] = useState('');
+    const [urlLoading, setUrlLoading] = useState(false);
+    const [uploadSource, setUploadSource] = useState('');
 
-    const handleChange = (field, value) => {
-        setForm(prev => ({ ...prev, [field]: value }));
-    };
+    useEffect(() => {
+        if (user?.uid) {
+            fetchShops();
+        }
+    }, [user?.uid]);
 
-    const handleImageUpload = (e) => {
-        const file = e.target.files[0];
-        if (file) {
-            setImagePreview(URL.createObjectURL(file));
+    useEffect(() => {
+        if (id) fetchProduct();
+    }, [id]);
+
+    const fetchShops = async () => {
+        try {
+            const q = query(collection(db, 'vendors_shops'), where('vendor_id', '==', user.uid));
+            const snap = await getDocs(q);
+            const shopList = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            setShops(shopList);
+            if (!selectedShopId && shopList.length > 0) {
+                // Do not auto-select, but you could if needed
+            }
+        } catch (err) {
+            console.error('Error fetching shops:', err);
         }
     };
 
-    const handleSubmit = (e) => {
-        e.preventDefault();
-        setSaving(true);
-        setTimeout(() => {
-            setSaving(false);
-            setSuccess(true);
-            setTimeout(() => navigate('/vendor/products'), 1500);
-        }, 1500);
+    const fetchProduct = async () => {
+        setLoading(true);
+        try {
+            const docSnap = await getDoc(doc(db, 'shop_products', id));
+            if (docSnap.exists()) {
+                const data = docSnap.data();
+                setForm({
+                    name: data.name || '',
+                    price: data.price || '',
+                    category: data.category || '',
+                    description: data.description || '',
+                    stockQty: data.stock_quantity || '',
+                    image_url: data.image || data.product_image || ''
+                });
+                if (data.image || data.product_image) setImagePreview(data.image || data.product_image);
+                setSelectedShopId(data.shop_id);
+            } else {
+                setError('Product not found.');
+            }
+        } catch (err) {
+            console.error('Error fetching product:', err);
+            setError('Failed to load product details.');
+        } finally {
+            setLoading(false);
+        }
     };
 
-    const containerVariants = {
-        hidden: { opacity: 0, y: 20 },
-        visible: {
-            opacity: 1,
-            y: 0,
-            transition: { duration: 0.5, ease: "easeOut" }
+    const handleChange = (e) => {
+        const { name, value } = e.target;
+        setForm(prev => ({ ...prev, [name]: value }));
+    };
+
+    // ─── Apply a File/Blob to state ───
+    const applyImageFile = useCallback((file, source = 'file') => {
+        setImageError('');
+        if (!ALLOWED_TYPES.includes(file.type)) {
+            setImageError('Only JPG, JPEG, PNG, or WEBP images are allowed.');
+            return;
+        }
+        if (file.size > MAX_SIZE_MB * 1024 * 1024) {
+            setImageError(`Image must be less than ${MAX_SIZE_MB}MB.`);
+            return;
+        }
+        setImageFile(file);
+        setImagePreview(URL.createObjectURL(file));
+        setUploadSource(source);
+    }, []);
+
+    const handleImageSelect = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        applyImageFile(file, 'file');
+    };
+
+    const handleRemoveImage = () => {
+        setImageFile(null);
+        setImagePreview(null);
+        setUploadSource('');
+        setImageUrl('');
+        setForm(prev => ({ ...prev, image_url: '' }));
+        if (fileInputRef.current) fileInputRef.current.value = '';
+    };
+
+    // ─── Drag & Drop ───
+    const handleDragOver = useCallback((e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsDragging(true);
+    }, []);
+
+    const handleDragLeave = useCallback((e) => {
+        e.preventDefault();
+        setIsDragging(false);
+    }, []);
+
+    const handleDrop = useCallback((e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsDragging(false);
+        const file = e.dataTransfer.files?.[0];
+        if (file) applyImageFile(file, 'drag');
+    }, [applyImageFile]);
+
+    // ─── Clipboard paste (Ctrl+V) ───
+    useEffect(() => {
+        const handlePaste = (e) => {
+            if (imagePreview) return;
+            const items = e.clipboardData?.items;
+            if (!items) return;
+            for (const item of items) {
+                if (item.type.startsWith('image/')) {
+                    const blob = item.getAsFile();
+                    if (blob) { applyImageFile(blob, 'paste'); break; }
+                }
+            }
+        };
+        window.addEventListener('paste', handlePaste);
+        return () => window.removeEventListener('paste', handlePaste);
+    }, [imagePreview, applyImageFile]);
+
+    // ─── Load image from URL ───
+    const handleLoadUrl = async () => {
+        const url = imageUrl.trim();
+        if (!url) return;
+        setImageError('');
+        setUrlLoading(true);
+        try {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error('Could not fetch image.');
+            const blob = await res.blob();
+            const imageBlob = blob.type.startsWith('image/')
+                ? blob
+                : new Blob([blob], { type: 'image/jpeg' });
+            applyImageFile(imageBlob, 'url');
+        } catch (err) {
+            setImageError('Failed to load image from URL. Check the URL and try again.');
+        } finally {
+            setUrlLoading(false);
+        }
+    };
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        setError('');
+
+        if (!selectedShopId) {
+            setError('Please select a store before adding a product.');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
+        }
+
+        setLoading(true);
+
+        try {
+            let imageBase64 = form.image_url;
+
+            if (imageFile) {
+                setCompressing(true);
+                try {
+                    imageBase64 = await compressImageToBase64(imageFile);
+                } catch (compressErr) {
+                    console.error('Image compression error:', compressErr);
+                    setError('Image processing failed.');
+                    setLoading(false);
+                    return;
+                } finally {
+                    setCompressing(false);
+                }
+            }
+
+            const productData = {
+                name: form.name,
+                price: parseFloat(form.price),
+                category: form.category,
+                description: form.description,
+                stock_quantity: parseInt(form.stockQty),
+                status: 'active',
+                image: imageBase64,
+                shop_id: selectedShopId,
+                vendor_id: user.uid,
+                updated_at: serverTimestamp(),
+                created_at: id ? undefined : serverTimestamp()
+            };
+
+            if (id) {
+                await setDoc(doc(db, 'shop_products', id), productData, { merge: true });
+            } else {
+                await addDoc(collection(db, 'shop_products'), productData);
+            }
+
+            setSuccess(true);
+            setTimeout(() => navigate(`/vendor/products?shopId=${selectedShopId}`), 2000);
+        } catch (err) {
+            console.error('Firestore error:', err);
+            setError(`Save failed: ${err.message}`);
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -52,152 +254,218 @@ export default function AddEditProduct() {
                         className="success-view"
                         initial={{ opacity: 0, scale: 0.8 }}
                         animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.8 }}
                     >
-                        <div className="success-lottie-mock">
-                            <div className="check-ring">
-                                <span className="icon">check</span>
-                            </div>
+                        <div className="check-ring">
+                            <span className="material-icons-outlined">check</span>
                         </div>
-                        <h2 className="success-text">Product Added!</h2>
+                        <h2 className="success-text">Product Added successfully</h2>
                         <p className="success-subtext">Redirecting to inventory...</p>
                     </motion.div>
                 ) : (
                     <motion.div
                         key="form"
                         className="ap-container"
-                        variants={containerVariants}
-                        initial="hidden"
-                        animate="visible"
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.5 }}
                     >
-                        <div className="ap-header">
+                        <header className="ap-header">
                             <button className="back-btn" onClick={() => navigate(-1)}>
-                                <span className="icon">arrow_back</span>
+                                <span className="material-icons-outlined">arrow_back</span>
                             </button>
-                            <h1 className="ap-title">List New Product</h1>
-                        </div>
+                            <div className="ap-header-text">
+                                <h1 className="ap-title">Add Product</h1>
+                                <p className="ap-subtitle">Add a new product to your store</p>
+                            </div>
+                        </header>
 
                         <form className="ap-form" onSubmit={handleSubmit}>
-                            {/* Image Section */}
+                            {/* STEP 1: STORE SELECTION */}
                             <div className="ap-section">
-                                <label className="ap-image-box">
-                                    {imagePreview ? (
-                                        <img src={imagePreview} alt="Preview" className="ap-preview-img" />
-                                    ) : (
-                                        <div className="ap-image-placeholder">
-                                            <div className="icon-circle">
-                                                <span className="icon">add_a_photo</span>
-                                            </div>
-                                            <span>Upload Product Photo</span>
-                                            <p>Recommended: 800x800px</p>
-                                        </div>
-                                    )}
-                                    <input type="file" accept="image/*" onChange={handleImageUpload} hidden />
-                                </label>
+                                <div className="ap-field">
+                                    <label>Select Store</label>
+                                    <select
+                                        value={selectedShopId}
+                                        onChange={(e) => setSelectedShopId(e.target.value)}
+                                        required
+                                        className="ap-store-select"
+                                    >
+                                        <option value="">Select Store</option>
+                                        {shops.map(shop => (
+                                            <option key={shop.id} value={shop.id}>
+                                                {shop.business_name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
                             </div>
 
-                            {/* Details Section */}
+                            {/* STEP 2: PRODUCT FORM */}
                             <div className="ap-section">
-                                <h3 className="section-title">Product Details</h3>
                                 <div className="ap-field">
                                     <label>Product Name</label>
                                     <input
                                         type="text"
-                                        placeholder="e.g. Alphonso Mangoes"
+                                        name="name"
+                                        placeholder="e.g. Handmade Bamboo Basket"
                                         value={form.name}
-                                        onChange={e => handleChange('name', e.target.value)}
+                                        onChange={handleChange}
                                         required
                                     />
                                 </div>
 
-                                <div className="ap-grid-2">
-                                    <div className="ap-field">
-                                        <label>Category</label>
-                                        <select
-                                            value={form.category}
-                                            onChange={e => handleChange('category', e.target.value)}
-                                            required
-                                        >
-                                            <option value="">Select</option>
-                                            {categories.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
-                                        </select>
-                                    </div>
-                                    <div className="ap-field">
-                                        <label>Unit</label>
-                                        <select
-                                            value={form.unit}
-                                            onChange={e => handleChange('unit', e.target.value)}
-                                        >
-                                            {['piece', 'kg', 'dozen', 'pack', 'bottle'].map(u =>
-                                                <option key={u} value={u}>{u}</option>
-                                            )}
-                                        </select>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Pricing Section */}
-                            <div className="ap-section">
-                                <h3 className="section-title">Pricing & Stock</h3>
-                                <div className="ap-grid-2">
-                                    <div className="ap-field">
-                                        <label>Selling Price (₹)</label>
-                                        <input
-                                            type="number"
-                                            placeholder="0"
-                                            value={form.price}
-                                            onChange={e => handleChange('price', e.target.value)}
-                                            required
-                                        />
-                                    </div>
-                                    <div className="ap-field">
-                                        <label>Actual Price (MRP)</label>
-                                        <input
-                                            type="number"
-                                            placeholder="0"
-                                            value={form.originalPrice}
-                                            onChange={e => handleChange('originalPrice', e.target.value)}
-                                        />
-                                    </div>
-                                </div>
                                 <div className="ap-field">
-                                    <label>Initial Stock Count</label>
+                                    <label>Category</label>
+                                    <select
+                                        name="category"
+                                        value={form.category}
+                                        onChange={handleChange}
+                                        required
+                                    >
+                                        <option value="">Select Category</option>
+                                        {categories.map(c => <option key={c} value={c}>{c}</option>)}
+                                    </select>
+                                </div>
+
+                                <div className="ap-field">
+                                    <label>Price (₹)</label>
                                     <input
                                         type="number"
-                                        placeholder="Quantity in hand"
-                                        value={form.stockQty}
-                                        onChange={e => handleChange('stockQty', e.target.value)}
+                                        name="price"
+                                        placeholder="₹0.00"
+                                        value={form.price}
+                                        onChange={handleChange}
                                         required
                                     />
                                 </div>
                             </div>
 
+                            {/* PRODUCT IMAGE */}
                             <div className="ap-section">
-                                <h3 className="section-title">Description</h3>
                                 <div className="ap-field">
-                                    <textarea
-                                        placeholder="Tell customers about your product..."
-                                        value={form.description}
-                                        onChange={e => handleChange('description', e.target.value)}
-                                        rows={4}
+                                    <label>Upload Product Image</label>
+                                    <div className="image-upload-wrapper">
+                                        {!imagePreview ? (
+                                            <div
+                                                className={`img-upload-zone${isDragging ? ' drag-over' : ''}`}
+                                                onClick={() => fileInputRef.current?.click()}
+                                                onDragOver={handleDragOver}
+                                                onDragLeave={handleDragLeave}
+                                                onDrop={handleDrop}
+                                            >
+                                                <span className="material-icons-outlined upload-icon">
+                                                    {isDragging ? 'file_download' : 'add_photo_alternate'}
+                                                </span>
+                                                <p className="upload-label">
+                                                    {isDragging ? 'Drop image here' : 'Click, drag & drop, or paste an image'}
+                                                </p>
+                                                <p className="upload-hint">PNG, JPG, JPEG · Max 5MB · or use Ctrl+V to paste</p>
+                                                <input
+                                                    ref={fileInputRef}
+                                                    type="file"
+                                                    accept="image/*"
+                                                    onChange={handleImageSelect}
+                                                    style={{ display: 'none' }}
+                                                />
+                                            </div>
+                                        ) : (
+                                            <div className="img-preview-wrap">
+                                                <img src={imagePreview} alt="Preview" className="img-preview" />
+                                                {uploadSource && (
+                                                    <span className="img-source-badge">
+                                                        {uploadSource === 'paste' && '📋 Pasted'}
+                                                        {uploadSource === 'url' && '🔗 From URL'}
+                                                        {uploadSource === 'drag' && '📂 Dropped'}
+                                                        {uploadSource === 'file' && '📁 Uploaded'}
+                                                    </span>
+                                                )}
+                                                <button
+                                                    type="button"
+                                                    className="img-remove-btn"
+                                                    onClick={handleRemoveImage}
+                                                >
+                                                    <span className="material-icons-outlined">close</span>
+                                                    Change Image
+                                                </button>
+                                            </div>
+                                        )}
+
+                                        {/* URL Input Row */}
+                                        {!imagePreview && (
+                                            <div className="img-url-row">
+                                                <span className="material-icons-outlined img-url-icon">link</span>
+                                                <input
+                                                    type="url"
+                                                    className="img-url-input"
+                                                    placeholder="Or paste an image URL: https://example.com/product.jpg"
+                                                    value={imageUrl}
+                                                    onChange={(e) => setImageUrl(e.target.value)}
+                                                    onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleLoadUrl())}
+                                                />
+                                                <button
+                                                    type="button"
+                                                    className={`img-url-btn${urlLoading ? ' loading' : ''}`}
+                                                    onClick={handleLoadUrl}
+                                                    disabled={urlLoading || !imageUrl.trim()}
+                                                >
+                                                    {urlLoading ? (
+                                                        <span className="img-url-spinner" />
+                                                    ) : (
+                                                        <span className="material-icons-outlined">download</span>
+                                                    )}
+                                                    {urlLoading ? 'Loading…' : 'Load'}
+                                                </button>
+                                            </div>
+                                        )}
+
+                                        {imageError && <p className="img-error">{imageError}</p>}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* STOCK */}
+                            <div className="ap-section">
+                                <div className="ap-field">
+                                    <label>Initially Available Stock</label>
+                                    <input
+                                        type="number"
+                                        name="stockQty"
+                                        placeholder="Quantity in units"
+                                        value={form.stockQty}
+                                        onChange={handleChange}
+                                        required
                                     />
                                 </div>
                             </div>
 
-                            <button type="submit" className={`ap-submit-btn ${saving ? 'loading' : ''}`} disabled={saving}>
-                                {saving ? (
-                                    <div className="loader-dots">
-                                        <span></span><span></span><span></span>
-                                    </div>
-                                ) : (
-                                    <>List Product</>
-                                )}
+                            {/* DESCRIPTION */}
+                            <div className="ap-section">
+                                <div className="ap-field">
+                                    <label>Description</label>
+                                    <textarea
+                                        name="description"
+                                        placeholder="Describe the product quality and details..."
+                                        value={form.description}
+                                        onChange={handleChange}
+                                        rows={4}
+                                        required
+                                    />
+                                </div>
+                            </div>
+
+                            {error && <div className="form-error-msg">{error}</div>}
+
+                            <button
+                                type="submit"
+                                className="ap-submit-btn dark"
+                                disabled={loading || compressing}
+                            >
+                                {compressing ? 'Processing Image...' : (loading ? 'Saving Product...' : 'Add Product')}
                             </button>
                         </form>
                     </motion.div>
                 )}
             </AnimatePresence>
-            <div className="ap-bottom-spacer" />
         </div>
     );
 }
